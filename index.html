@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14110f">
+<title>Bankwekker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ff6b57'/%3E%3C/svg%3E">
+<style>
+/* VOICE: rustig, avond, één ding goed doen
+   IDEA: een nachtkastjeswekker die naar je hart luistert
+   PICTURE: groot hartslaggetal + 10-minutenlijn met basis- en alarmgrens
+   COLOUR/TYPE: warm bijna-zwart, koraal hart, lavendel basis, goud grens; systeemlettertype
+   LAYOUT: één kolom, getal boven, grafiek, cijfers, grote knoppen */
+:root{--bg:#14110f;--card:#1f1a17;--line:#2e2723;--ink:#f1e8dc;--mute:#a89b8c;--hot:#ff6b57;--calm:#a99bd6;--gold:#e9c46a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:30px;line-height:1.05;margin:4px 0;font-weight:800}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.note{background:#3a1d18;border:1px solid #6b2c22;color:#ffd9d2;padding:12px 14px;border-radius:12px;margin-bottom:16px;font-size:15px}
+.dial{display:flex;align-items:flex-end;gap:14px}
+.hr{font-size:clamp(84px,26vw,128px);line-height:.88;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.hr small{font-size:18px;font-weight:600;color:var(--mute);letter-spacing:0;margin-left:6px}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--hot);margin-bottom:14px;opacity:.35}
+.dot.live{opacity:1}
+.beat{animation:b .35s ease-out}
+@keyframes b{0%{transform:scale(1.7)}100%{transform:scale(1)}}
+.status{display:inline-block;margin:14px 0 4px;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px}
+.status.watch{border-color:var(--calm)}
+.status.sleepy{border-color:var(--gold);color:var(--gold)}
+.status.alarm{background:var(--hot);border-color:var(--hot);color:#1a0d0a}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.chip{padding:6px 10px;border-radius:8px;background:var(--card);color:var(--mute);font-size:14px;border:1px solid var(--line);white-space:nowrap}
+.chip.on{color:#1a140f;background:var(--gold);border-color:var(--gold)}
+.chip.off{opacity:.45}
+.fig{position:relative;height:200px;background:var(--card);border-radius:14px;border:1px solid var(--line);margin-bottom:14px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b i{font-style:normal;font-size:13px;color:var(--mute);font-weight:600;margin-left:3px}
+.stat span{font-size:13px;color:var(--mute)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;font-weight:700;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;cursor:pointer}
+button.wide{grid-column:1/-1}
+button.primary{background:var(--hot);border-color:var(--hot);color:#1a0d0a}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--calm);outline-offset:2px}
+details{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:2px 14px 6px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row label{font-size:15px;font-weight:600}
+.row small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+input[type=number]{font:inherit;font-size:16px;width:100%;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:right}
+input[type=checkbox]{width:28px;height:28px;justify-self:end;accent-color:var(--hot)}
+.help{color:var(--mute);font-size:14px;margin-top:18px}
+.help b{color:var(--ink)}
+#alarm{position:fixed;inset:0;background:var(--hot);color:#1a0d0a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;z-index:10}
+#alarm.show{display:flex}
+#alarm h2{font-size:46px;line-height:1.05;margin:0}
+#alarm p{font-size:18px;margin:0;max-width:30ch}
+#alarm button{background:#1a0d0a;color:#fff;border:0;font-size:22px;min-height:96px;width:min(360px,100%)}
+#dim{position:fixed;inset:0;background:#000;color:#3a312b;display:none;flex-direction:column;align-items:center;justify-content:center;font-size:44px;font-weight:800;z-index:5}
+#dim small{font-size:14px;font-weight:600}
+#dim.show{display:flex}
+@media(prefers-reduced-motion:reduce){.beat{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Bankwekker</h1>
+  <p class="sub">Trilt en piept als je op de bank in slaap valt. Werkt met je Polar H10.</p>
+  <div class="note" id="note" hidden></div>
+
+  <div class="dial">
+    <div class="hr"><span id="hrv">--</span><small>bpm</small></div>
+    <span class="dot" id="dot"></span>
+  </div>
+  <div class="status" id="status">Niet verbonden</div>
+  <div class="chips">
+    <span class="chip" id="cHR">Hartslag gezakt</span>
+    <span class="chip" id="cHRV">HRV omhoog</span>
+    <span class="chip" id="cStill">Stil</span>
+  </div>
+
+  <div class="fig"><canvas id="chart" aria-label="Hartslag laatste 10 minuten"></canvas></div>
+
+  <div class="stats">
+    <div class="stat"><span>Basis</span><b id="sBase">–</b></div>
+    <div class="stat"><span>Nu (1 min)</span><b id="sNow">–</b></div>
+    <div class="stat"><span>Alarmgrens</span><b id="sLim">–</b></div>
+    <div class="stat"><span>HRV nu</span><b id="sHrv">–</b></div>
+    <div class="stat"><span>HRV basis</span><b id="sHrvB">–</b></div>
+    <div class="stat"><span>Beweging</span><b id="sAct">–</b></div>
+  </div>
+
+  <div class="actions">
+    <button class="wide primary" id="bConnect">Verbind met H10</button>
+    <button class="wide" id="bStart" disabled>Start</button>
+    <button id="bRecal" disabled>Opnieuw ijken</button>
+    <button id="bTest">Test alarm</button>
+    <button class="wide" id="bDim">Scherm zwart</button>
+  </div>
+
+  <details id="settings">
+    <summary>Instellingen</summary>
+    <div class="row"><label for="f_calib">IJktijd (min)<small>Zo lang meet hij je wakkere rusthartslag.</small></label><input type="number" id="f_calib" min="1" max="15" step="1"></div>
+    <div class="row"><label for="f_drop">Hartslagdaling (bpm)<small>Zoveel onder je basis telt als slaperig.</small></label><input type="number" id="f_drop" min="2" max="20" step="1"></div>
+    <div class="row"><label for="f_hold">Volhouden (sec)<small>Zo lang moet het aanhouden voordat het alarm afgaat.</small></label><input type="number" id="f_hold" min="15" max="600" step="15"></div>
+    <div class="row"><label for="f_useMove">Eis stilliggen<small>Gebruikt de bewegingssensor in de H10.</small></label><input type="checkbox" id="f_useMove"></div>
+    <div class="row"><label for="f_moveThr">Bewegingsdrempel (mG)<small>Kijk bij ‘Beweging’ wat je waarde is als je stil zit en zet deze iets hoger.</small></label><input type="number" id="f_moveThr" min="5" max="500" step="5"></div>
+    <div class="row"><label for="f_useHrv">Eis stijgende HRV<small>Strenger: minder vals alarm, maar mist soms.</small></label><input type="checkbox" id="f_useHrv"></div>
+    <div class="row"><label for="f_hrvPct">HRV-stijging (%)<small>Zoveel boven je basis-HRV.</small></label><input type="number" id="f_hrvPct" min="5" max="100" step="5"></div>
+    <div class="row"><label for="f_cooldown">Pauze na alarm (min)<small>Tijd om bij te komen voordat hij weer let op.</small></label><input type="number" id="f_cooldown" min="0" max="60" step="1"></div>
+    <div class="row"><label for="f_lossAlarm">Alarm bij verbindingsverlies<small>Na 60 seconden zonder hartslag.</small></label><input type="checkbox" id="f_lossAlarm"></div>
+  </details>
+
+  <p class="help"><b>Zo werkt het.</b> Druk op Start terwijl je wakker en rustig zit: dan meet hij je basishartslag. Daarna let hij op drie dingen: je hartslag van de laatste minuut zakt onder de alarmgrens, je ligt stil, en (als je dat aanzet) je HRV stijgt. Houdt dat lang genoeg aan, dan trilt en piept je telefoon.</p>
+  <p class="help"><b>Tips.</b> Telefoon aan de oplader en volume omhoog. Laat deze pagina open; het scherm blijft aan, ‘Scherm zwart’ maakt het donker. Werkt in Chrome op Android via een https-adres. Druk op ‘Test alarm’ om te horen hoe het klinkt.</p>
+</main>
+
+<div id="alarm" role="alertdialog" aria-labelledby="aT" aria-describedby="aWhy">
+  <h2 id="aT">Wakker worden!</h2>
+  <p id="aWhy"></p>
+  <button id="bWake">Ik ben wakker</button>
+</div>
+<div id="dim"><span id="dimHr">--</span><small>tik om terug te gaan</small></div>
+
+<script id="core">
+const Core = (() => {
+  const median = a => {
+    if (!a.length) return null;
+    const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  function rmssd(rr) {
+    const ok = rr.filter(v => v > 300 && v < 2000);
+    let sum = 0, n = 0;
+    for (let i = 1; i < ok.length; i++) {
+      const d = ok[i] - ok[i - 1];
+      if (Math.abs(d) > 0.2 * ok[i - 1]) continue;
+      sum += d * d; n++;
+    }
+    return n >= 10 ? Math.sqrt(sum / n) : null;
+  }
+  // Standaard Bluetooth Heart Rate Measurement (0x2A37)
+  function parseHR(dv) {
+    const f = dv.getUint8(0); let i = 1;
+    const hr = (f & 1) ? dv.getUint16(i, true) : dv.getUint8(i);
+    i += (f & 1) ? 2 : 1;
+    if (f & 8) i += 2;
+    const rr = [];
+    if (f & 16) for (; i + 1 < dv.byteLength; i += 2) rr.push(dv.getUint16(i, true) / 1024 * 1000);
+    return { hr, rr, contact: (f & 4) ? !!(f & 2) : null };
+  }
+  function readInt(dv, o, n) {
+    if (n === 1) return dv.getInt8(o);
+    if (n === 2) return dv.getInt16(o, true);
+    let v = dv.getUint8(o) | dv.getUint8(o + 1) << 8 | dv.getUint8(o + 2) << 16;
+    return v & 0x800000 ? v - 0x1000000 : v;
+  }
+  // Polar PMD-datastroom, versnellingsmeter (type 0x02), ongecomprimeerde frames
+  function parseACC(dv) {
+    if (dv.byteLength < 10 || dv.getUint8(0) !== 2) return null;
+    const ft = dv.getUint8(9);
+    if (ft & 0x80) return null;
+    const step = ft + 1;
+    if (step < 1 || step > 3) return null;
+    const out = [];
+    for (let i = 10; i + 3 * step <= dv.byteLength; i += 3 * step)
+      out.push([readInt(dv, i, step), readInt(dv, i + step, step), readInt(dv, i + 2 * step, step)]);
+    return out;
+  }
+  function activity(samples) {
+    if (samples.length < 5) return null;
+    let tot = 0;
+    for (let k = 0; k < 3; k++) {
+      let m = 0; for (const s of samples) m += s[k]; m /= samples.length;
+      let v = 0; for (const s of samples) v += (s[k] - m) ** 2;
+      tot += v / samples.length;
+    }
+    return Math.sqrt(tot);
+  }
+  class Detector {
+    constructor(cfg) { this.cfg = cfg; this.hr = []; this.rr = []; this.act = []; this.state = 'idle'; this.base = null; this.t0 = 0; this.sleepySince = null; this.coolUntil = 0; }
+    addHR(t, v) { this.hr.push([t, v]); }
+    addRR(t, v) { this.rr.push([t, v]); }
+    addAct(t, v) { this.act.push([t, v]); }
+    since(a, t) { const r = []; for (const p of a) if (p[0] > t) r.push(p[1]); return r; }
+    prune(now) {
+      const lim = now - 15 * 60e3;
+      for (const a of [this.hr, this.rr, this.act]) { let i = 0; while (i < a.length && a[i][0] < lim) i++; if (i) a.splice(0, i); }
+    }
+    start(now) { this.state = 'calib'; this.t0 = now; this.base = null; this.sleepySince = null; this.coolUntil = 0; }
+    stop() { this.state = 'idle'; this.sleepySince = null; }
+    alarm() { this.state = 'alarm'; this.sleepySince = null; }
+    ack(now) {
+      this.coolUntil = now + this.cfg.cooldown * 60e3; this.sleepySince = null;
+      if (this.base) this.state = 'watch'; else this.start(now);
+    }
+    tick(now, accOn) {
+      this.prune(now);
+      const c = this.cfg, hr60 = this.since(this.hr, now - 60e3);
+      const r = {};
+      r.hrNow = hr60.length >= 10 ? median(hr60) : null;
+      r.rmssdNow = rmssd(this.since(this.rr, now - 90e3));
+      const a60 = this.since(this.act, now - 60e3);
+      r.actMax = a60.length ? Math.max(...a60) : null;
+      if (this.state === 'calib') {
+        const left = this.t0 + c.calib * 60e3 - now;
+        r.left = Math.max(0, left);
+        if (left <= 0) {
+          const h = this.since(this.hr, this.t0);
+          if (h.length >= 30) { this.base = { hr: median(h), rmssd: rmssd(this.since(this.rr, this.t0)) }; this.state = 'watch'; }
+        }
+      }
+      if ((this.state === 'watch' || this.state === 'cool') && this.base) {
+        if (now < this.coolUntil) { this.state = 'cool'; r.left = this.coolUntil - now; this.sleepySince = null; }
+        else {
+          this.state = 'watch';
+          const condHR = r.hrNow != null && this.base.hr - r.hrNow >= c.drop;
+          const condHRV = (!c.useHrv || this.base.rmssd == null) ? null
+            : (r.rmssdNow != null && r.rmssdNow >= this.base.rmssd * (1 + c.hrvPct / 100));
+          const condStill = !(c.useMove && accOn) ? null : (r.actMax != null && r.actMax <= c.moveThr);
+          r.cond = { hr: condHR, hrv: condHRV, still: condStill };
+          if (condHR && condHRV !== false && condStill !== false) {
+            if (this.sleepySince == null) this.sleepySince = now;
+            r.sleepyFor = now - this.sleepySince;
+            if (r.sleepyFor >= c.hold * 1e3) { this.state = 'alarm'; r.trigger = true; }
+          } else this.sleepySince = null;
+        }
+      }
+      r.state = this.state; r.base = this.base;
+      return r;
+    }
+  }
+  return { median, rmssd, parseHR, parseACC, activity, Detector };
+})();
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const HR_SVC = 'heart_rate', HR_CH = 'heart_rate_measurement';
+const PMD_SVC = 'fb005c80-02e7-f387-1cad-8acd2d8df0c8';
+const PMD_CP = 'fb005c81-02e7-f387-1cad-8acd2d8df0c8';
+const PMD_DATA = 'fb005c82-02e7-f387-1cad-8acd2d8df0c8';
+// ACC starten: 50 Hz, 16 bit, bereik 8 G
+const ACC_START = new Uint8Array([2, 2, 0, 1, 0x32, 0, 1, 1, 0x10, 0, 2, 1, 8, 0]);
+const DEF = { calib: 3, drop: 5, hold: 60, useMove: true, moveThr: 30, useHrv: false, hrvPct: 15, cooldown: 5, lossAlarm: true };
+const KEY = 'bankwekker.v1';
+
+const cfg = (() => { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { return { ...DEF }; } })();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
+const det = new Core.Detector(cfg);
+
+let dev = null, connected = false, reconnecting = false, monitoring = false;
+let accBuf = [], lastAcc = 0, lastHR = 0, lastVal = null, contact = null, accErr = false;
+let wake = null, ctx = null, alarmTimer = null, alarmOn = false, lastR = {};
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mmss = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const note = msg => { const n = $('note'); n.textContent = msg || ''; n.hidden = !msg; };
+
+/* ---------- instellingen ---------- */
+for (const k of Object.keys(DEF)) {
+  const el = $('f_' + k);
+  if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k];
+  el.addEventListener('change', () => {
+    if (el.type === 'checkbox') cfg[k] = el.checked;
+    else {
+      let v = Number(el.value);
+      if (!Number.isFinite(v)) v = DEF[k];
+      v = Math.min(Number(el.max), Math.max(Number(el.min), v));
+      el.value = v; cfg[k] = v;
+    }
+    save();
+  });
+}
+
+/* ---------- Bluetooth ---------- */
+if (!('bluetooth' in navigator)) {
+  note('Deze browser kan geen Bluetooth gebruiken. Open deze pagina in Chrome op Android' + (window.isSecureContext ? '.' : ', via een https-adres.'));
+  $('bConnect').disabled = true;
+} else if (navigator.bluetooth.getAvailability) {
+  navigator.bluetooth.getAvailability().then(ok => { if (!ok) note('Bluetooth staat uit of is niet beschikbaar. Zet Bluetooth aan.'); }).catch(() => {});
+}
+
+async function connect() {
+  ensureAudio();
+  try {
+    dev = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [HR_SVC] }, { namePrefix: 'Polar' }],
+      optionalServices: [HR_SVC, PMD_SVC]
+    });
+  } catch (e) {
+    if (e.name !== 'NotFoundError') note('Verbinden lukte niet: ' + e.message);
+    return;
+  }
+  dev.addEventListener('gattserverdisconnected', onDisconnect);
+  try { await setup(); note(''); }
+  catch (e) { note('Verbinden lukte niet: ' + e.message); onDisconnect(); }
+}
+
+async function setup() {
+  const srv = await dev.gatt.connect();
+  const hs = await srv.getPrimaryService(HR_SVC);
+  const ch = await hs.getCharacteristic(HR_CH);
+  ch.removeEventListener('characteristicvaluechanged', onHR);
+  ch.addEventListener('characteristicvaluechanged', onHR);
+  await ch.startNotifications();
+  connected = true; lastHR = Date.now();
+  startAcc(srv).then(() => { accErr = false; }).catch(() => { accErr = true; });
+  render();
+}
+
+async function startAcc(srv) {
+  const ps = await srv.getPrimaryService(PMD_SVC);
+  const cp = await ps.getCharacteristic(PMD_CP);
+  const dt = await ps.getCharacteristic(PMD_DATA);
+  await cp.startNotifications();
+  dt.removeEventListener('characteristicvaluechanged', onAcc);
+  dt.addEventListener('characteristicvaluechanged', onAcc);
+  await dt.startNotifications();
+  await (cp.writeValueWithResponse ? cp.writeValueWithResponse(ACC_START) : cp.writeValue(ACC_START));
+}
+
+function onHR(e) {
+  const d = Core.parseHR(e.target.value), t = Date.now();
+  lastHR = t; contact = d.contact;
+  if (d.hr > 0) { det.addHR(t, d.hr); lastVal = d.hr; }
+  for (const r of d.rr) det.addRR(t, r);
+  const dot = $('dot'); dot.classList.remove('beat'); void dot.offsetWidth; dot.classList.add('beat');
+}
+
+function onAcc(e) {
+  const s = Core.parseACC(e.target.value);
+  if (!s) return;
+  const t = Date.now(); lastAcc = t;
+  for (const v of s) accBuf.push([t, v]);
+}
+
+async function onDisconnect() {
+  connected = false; render();
+  if (reconnecting || !dev) return;
+  reconnecting = true;
+  for (let i = 0; dev && !connected; i++) {
+    try { await setup(); } catch { await sleep(Math.min(10000, 2000 * (i + 1))); }
+  }
+  reconnecting = false; render();
+}
+
+/* ---------- scherm aan ---------- */
+async function lockScreen() {
+  if (!('wakeLock' in navigator)) { note('Deze browser kan het scherm niet aan houden. Zet de schermtime-out tijdelijk hoog.'); return; }
+  try { wake = await navigator.wakeLock.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && monitoring) lockScreen(); });
+
+/* ---------- alarm ---------- */
+function ensureAudio() {
+  try {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+  } catch {}
+}
+function beep(v) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  for (const [f, o] of [[988, 0], [1319, .18], [988, .36]]) {
+    const os = ctx.createOscillator(), g = ctx.createGain();
+    os.type = 'square'; os.frequency.value = f;
+    g.gain.setValueAtTime(0, t + o);
+    g.gain.linearRampToValueAtTime(v * .5, t + o + .01);
+    g.gain.linearRampToValueAtTime(0, t + o + .15);
+    os.connect(g).connect(ctx.destination);
+    os.start(t + o); os.stop(t + o + .16);
+  }
+}
+function startAlarm(why) {
+  if (alarmOn) return;
+  alarmOn = true;
+  $('aWhy').textContent = why;
+  $('alarm').classList.add('show'); $('dim').classList.remove('show');
+  ensureAudio();
+  const t0 = Date.now();
+  const step = () => {
+    if (navigator.vibrate) navigator.vibrate([700, 300]);
+    beep(Math.min(1, .3 + (Date.now() - t0) / 20000));
+  };
+  step(); alarmTimer = setInterval(step, 1000);
+  $('bWake').focus();
+}
+function stopAlarm() {
+  alarmOn = false; clearInterval(alarmTimer);
+  if (navigator.vibrate) navigator.vibrate(0);
+  $('alarm').classList.remove('show');
+}
+
+/* ---------- knoppen ---------- */
+$('bConnect').addEventListener('click', connect);
+$('bStart').addEventListener('click', async () => {
+  ensureAudio();
+  monitoring = !monitoring;
+  if (monitoring) { det.start(Date.now()); await lockScreen(); }
+  else { det.stop(); try { await wake?.release(); } catch {} wake = null; }
+  render();
+});
+$('bRecal').addEventListener('click', () => { det.start(Date.now()); render(); });
+$('bTest').addEventListener('click', () => startAlarm('Testalarm: zo klinkt en voelt het.'));
+$('bWake').addEventListener('click', () => {
+  stopAlarm();
+  if (det.state === 'alarm') det.ack(Date.now());
+  render();
+});
+$('bDim').addEventListener('click', () => $('dim').classList.add('show'));
+$('dim').addEventListener('click', () => $('dim').classList.remove('show'));
+
+/* ---------- hoofdlus ---------- */
+setInterval(() => {
+  const now = Date.now();
+  accBuf = accBuf.filter(p => p[0] > now - 2000);
+  const a = Core.activity(accBuf.map(p => p[1]));
+  if (a != null) det.addAct(now, a);
+  const accOn = now - lastAcc < 10000;
+  const r = det.tick(now, accOn);
+  if (monitoring && r.trigger) startAlarm('Je hartslag zakt en je ligt stil. Je valt waarschijnlijk in slaap.');
+  if (monitoring && cfg.lossAlarm && !alarmOn && det.state !== 'alarm' && now - lastHR > 60000 && now >= det.coolUntil) {
+    det.alarm(); startAlarm('Al een minuut geen hartslag van de H10. Zit de band nog goed?');
+  }
+  lastR = r; lastR.accOn = accOn;
+  render();
+}, 1000);
+
+function setChip(el, val, label, off) {
+  el.textContent = label;
+  el.className = 'chip' + (off ? ' off' : val === true ? ' on' : '');
+}
+
+function render() {
+  const now = Date.now(), r = lastR;
+  const fresh = connected && now - lastHR < 5000 && lastVal != null;
+  $('hrv').textContent = fresh ? lastVal : '--';
+  $('dimHr').textContent = fresh ? lastVal : '--';
+  $('dot').classList.toggle('live', fresh);
+
+  let txt = 'Niet verbonden', cls = '';
+  if (!connected && dev) txt = 'Verbinding kwijt · opnieuw verbinden…';
+  else if (connected) {
+    switch (det.state) {
+      case 'idle': txt = 'Verbonden · druk op Start'; break;
+      case 'calib': txt = r.left > 0 ? `IJken · nog ${mmss(r.left)} · blijf wakker en rustig` : 'IJken · wacht op genoeg data'; cls = 'watch'; break;
+      case 'watch': if (r.sleepyFor != null) { txt = `Slaperig · ${mmss(r.sleepyFor)} van ${mmss(cfg.hold * 1e3)}`; cls = 'sleepy'; } else { txt = 'Bewaken'; cls = 'watch'; } break;
+      case 'cool': txt = `Pauze na alarm · nog ${mmss(r.left || 0)}`; break;
+      case 'alarm': txt = 'Alarm'; cls = 'alarm'; break;
+    }
+    if (contact === false) txt += ' · geen huidcontact';
+  }
+  const st = $('status'); st.textContent = txt; st.className = 'status ' + cls;
+
+  const c = r.cond || {};
+  setChip($('cHR'), c.hr, 'Hartslag gezakt', false);
+  setChip($('cHRV'), c.hrv, cfg.useHrv ? 'HRV omhoog' : 'HRV (uit)', !cfg.useHrv);
+  const noSensor = cfg.useMove && connected && !r.accOn;
+  setChip($('cStill'), c.still, !cfg.useMove ? 'Stil (uit)' : noSensor ? 'Stil (geen sensor)' : 'Stil', !cfg.useMove || noSensor);
+
+  const b = det.base;
+  const num = (v, u) => v == null ? '–' : `${Math.round(v)}<i>${u}</i>`;
+  $('sBase').innerHTML = num(b?.hr, 'bpm');
+  $('sNow').innerHTML = num(r.hrNow, 'bpm');
+  $('sLim').innerHTML = num(b ? b.hr - cfg.drop : null, 'bpm');
+  $('sHrv').innerHTML = num(r.rmssdNow, 'ms');
+  $('sHrvB').innerHTML = num(b?.rmssd, 'ms');
+  const lastAct = det.act.length && r.accOn ? det.act[det.act.length - 1][1] : null;
+  $('sAct').innerHTML = num(lastAct, 'mG');
+
+  $('bConnect').hidden = !!dev;
+  const bs = $('bStart');
+  bs.disabled = !connected && !monitoring;
+  bs.textContent = monitoring ? 'Stop bewaken' : 'Start';
+  bs.classList.toggle('primary', !!dev && !monitoring);
+  $('bRecal').disabled = !monitoring;
+  draw(now);
+}
+
+/* ---------- grafiek ---------- */
+const cv = $('chart');
+function draw(now) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  g.font = '12px system-ui, Roboto, sans-serif';
+  const span = 10 * 60e3, t0 = now - span;
+  const pts = det.hr.filter(p => p[0] >= t0);
+  const base = det.base?.hr ?? null, lim = base != null ? base - cfg.drop : null;
+  const vals = pts.map(p => p[1]); if (base != null) vals.push(base, lim);
+  if (!vals.length) { g.fillStyle = '#a89b8c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Nog geen hartslag', W / 2, H / 2); return; }
+  const L = 34, R = 10, T = 12, B = 24;
+  const lo = Math.floor(Math.min(...vals) - 4), hi = Math.ceil(Math.max(...vals) + 4);
+  const x = t => L + (t - t0) / span * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const stepV = hi - lo > 40 ? 20 : hi - lo > 16 ? 10 : 5;
+  g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 1;
+  for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) {
+    g.strokeStyle = '#2e2723'; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke();
+    g.fillStyle = '#a89b8c'; g.fillText(v, L - 6, y(v));
+  }
+  g.textBaseline = 'alphabetic';
+  for (const [d, l, a] of [[span, '−10 min', 'left'], [span / 2, '−5 min', 'center'], [0, 'nu', 'right']]) { g.textAlign = a; g.fillText(l, x(now - d), H - 6); }
+  const hline = (v, col, dash, label, above) => {
+    g.setLineDash(dash); g.strokeStyle = col; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.setLineDash([]);
+    labels.push([v, col, label, above]);
+  };
+  const labels = [];
+  if (base != null) { hline(base, '#a99bd6', [6, 5], 'basis', true); hline(lim, '#e9c46a', [2, 4], 'alarmgrens', false); }
+  g.strokeStyle = '#ff6b57'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+  let prev = null;
+  for (const p of pts) { const X = x(p[0]), Y = y(p[1]); if (prev == null || p[0] - prev > 5000) g.moveTo(X, Y); else g.lineTo(X, Y); prev = p[0]; }
+  g.stroke(); g.lineWidth = 1;
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  for (const [v, col, label, above] of labels) {
+    const w = g.measureText(label).width + 10, ly = y(v) + (above ? -11 : 11);
+    g.fillStyle = '#1f1a17'; g.fillRect(L + 2, ly - 9, w, 18);
+    g.fillStyle = col; g.fillText(label, L + 7, ly);
+  }
+}
+new ResizeObserver(() => draw(Date.now())).observe(cv);
+render();
+}
+</script>
+</body>
+</html>
